@@ -26,7 +26,7 @@ KCAL_PER_MILE = 95  # rough kcal per mile
 # Speed control constants
 MAX_SPEED_KMH = 6.0  # Approx 3.7 mph, a common max for these pads
 MIN_SPEED_KMH = 1.0
-SPEED_STEP = 0.6  # Speed change per button press in km/h
+SPEED_STEP = 0.1  # Speed change per button press in km/h
 SLOW_WALK_SPEED_KMH = 4.5 # Approx 2.8 MPH
 PAD_NAME_PREFIXES = ("KS-HD-", "WalkingPad")
 
@@ -50,6 +50,7 @@ app = Flask(__name__)
 connected = connecting = connection_failed = False
 ble_loop: asyncio.AbstractEventLoop | None = None
 controller: WalkingPadController | None = None
+_target_speed_kmh = _target_until = 0.0
 _pausing = False  # a pause is in progress; the belt may still run down
 _auto_pause_grace_until = 0
 speed_history = deque(maxlen=15)
@@ -139,10 +140,18 @@ async def _run_belt(speed_kmh=None):
         await _halt()
 
 
+def _step_base():
+    """Last requested speed while telemetry lags behind it, else the reported speed."""
+    return _target_speed_kmh if time.time() < _target_until else current_speed_kmh
+
+
 def _change_speed(speed_kmh):
+    global _target_speed_kmh, _target_until
     # set_speed() would start a stopped belt, so only send it to a moving one.
     if belt_running and current_speed_kmh > 0:
-        asyncio.run_coroutine_threadsafe(controller.set_speed(round(speed_kmh, 1)), ble_loop)
+        _target_speed_kmh = round(speed_kmh, 1)
+        _target_until = time.time() + 3
+        asyncio.run_coroutine_threadsafe(controller.set_speed(_target_speed_kmh), ble_loop)
     return redirect(url_for("root"))
 
 
@@ -333,7 +342,7 @@ def resume_session():
 @app.route("/decrease_speed", methods=["POST"])
 def decrease_speed():
     """Decrease the belt speed by one step."""
-    return _change_speed(max(MIN_SPEED_KMH, current_speed_kmh - SPEED_STEP))
+    return _change_speed(max(MIN_SPEED_KMH, _step_base() - SPEED_STEP))
 
 
 @app.route("/slow_speed", methods=["POST"])
@@ -345,7 +354,7 @@ def slow_speed():
 @app.route("/increase_speed", methods=["POST"])
 def increase_speed():
     """Increase the belt speed by one step."""
-    return _change_speed(min(MAX_SPEED_KMH, current_speed_kmh + SPEED_STEP))
+    return _change_speed(min(MAX_SPEED_KMH, _step_base() + SPEED_STEP))
 
 
 @app.route("/max_speed", methods=["POST"])

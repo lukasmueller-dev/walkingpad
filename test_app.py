@@ -47,11 +47,13 @@ class T(unittest.TestCase):
         self.assertIn(b"Start New Session", c.get("/").data)
         c.post("/start"); self.assertTrue(until(lambda: p.speed == 1.0))
         page = c.get("/").data; self.assertIn(b"Active Session", page); self.assertIn(b"km/h", page)
-        c.post("/increase_speed"); self.assertTrue(until(lambda: p.speed == 1.6))
+        c.post("/increase_speed"); self.assertTrue(until(lambda: p.speed == 1.1))
+        m.current_speed_kmh = 1.0  # telemetry lags: a fast second press must still count
+        c.post("/increase_speed"); self.assertTrue(until(lambda: p.speed == 1.2))
         p.reject = 1; c.post("/pause")
         self.assertTrue(until(lambda: p.speed == 0)); self.assertEqual(p.calls[-2:], ["pause", "pause"])
         self.assertTrue(until(lambda: not m._pausing)); self.assertIn(b"Session Paused", c.get("/").data)
-        c.post("/resume"); self.assertTrue(until(lambda: p.speed == 1.6))
+        c.post("/resume"); self.assertTrue(until(lambda: p.speed == 1.2))
         m._auto_pause_grace_until = 0; p.push(0.0); self.assertFalse(m.belt_running)
         p.push(2.0); self.assertTrue(m.belt_running)  # started by the remote
         c.post("/pause"); self.assertTrue(until(lambda: not m._pausing))
