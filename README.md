@@ -18,8 +18,8 @@ This application was built for my own needs, but can be easily adapted for your 
     * Automatically detects if you've stepped off the WalkingPad or if it's stopped by the remote, and transitions the app to a paused state.
     * Resumes from these auto-pauses at a stable speed from before the interruption.
 * **Dynamic Stat Tracking:** Displays and updates live session data:
-    * Current Speed (mph)
-    * Cumulative Distance (miles)
+    * Current Speed (km/h)
+    * Cumulative Distance (km)
     * Cumulative Steps
     * Estimated Calories Burned
     * Cumulative Active Time (H:M:S format)
@@ -53,7 +53,8 @@ Shown when a session is paused, either manually or automatically. Displays cumul
 
 ## Supported Models
 
-This application is known to work with the **WalkingPad C1** model.
+This fork uses `walkingpad-controller` and is adapted to the FTMS model **KS-HD-A1P**.
+The original application is known to work with the **WalkingPad C1** model.
 It *should* also work with other WalkingPad models supported by the underlying `ph4-walkingpad` Python library, such as A1 and R1 PRO. Compatibility may vary depending on the specific model and firmware.
 
 ## Credit & Core Dependency
@@ -107,7 +108,7 @@ This application relies heavily on the excellent **`ph4-walkingpad`** Python lib
     ```
     flask
     bleak
-    ph4-walkingpad
+    walkingpad-controller[wilink]
     waitress
     ```
 

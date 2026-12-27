@@ -12,13 +12,13 @@
         <div class="col-lg col-md-4 col-6">
             <div class="stat-card">
                 <p class="stat-label">Speed</p>
-                <p class="stat-value">0.0 mph</p>
+                <p class="stat-value">0.0 km/h</p>
             </div>
         </div>
         <div class="col-lg col-md-4 col-6">
             <div class="stat-card">
                 <p class="stat-label">Distance</p>
-                <p class="stat-value">0.0 mi</p>
+                <p class="stat-value">0.0 km</p>
             </div>
         </div>
         <div class="col-lg col-md-4 col-6">
@@ -35,7 +35,7 @@
         </div>
     </div>
 
-    <a href="{{ url_for('start_session') }}" class="btn btn-custom-primary">Start</a>
+    <form method="post" action="{{ url_for('start_session') }}"><button class="btn btn-custom-primary">Start</button></form>
 </div>
 
 <script>

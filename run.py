@@ -2,7 +2,7 @@ import subprocess
 import time
 import webbrowser
 
-HOST = "0.0.0.0"
+HOST = "127.0.0.1"
 PORT = 5000
 
 def open_browser():

@@ -1,4 +1,4 @@
 flask
-ph4-walkingpad
+walkingpad-controller[wilink]
 waitress
 bleak
