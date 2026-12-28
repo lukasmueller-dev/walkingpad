@@ -214,7 +214,7 @@ class T(unittest.TestCase):
         c.post("/max_speed"); p.push(3.0); p.push(3.0); self.assert_target(c, 6.0)
         m._target_until = time.time() - 8; p.push(3.0); self.assert_target(c, 3.0)  # ramp stopped short
         c.post("/max_speed"); p.push(5.0); c.post("/slow_speed")
-        p.push(5.1); self.assert_target(c, 4.5)  # the old ramp is not the remote
+        p.push(5.1); self.assert_target(c, 4.5)  # a report from the old ramp keeps the new target
         c.post("/pause"); self.assertTrue(until(lambda: not m._pausing))
         p.ramp = False
 
