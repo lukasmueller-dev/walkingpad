@@ -76,6 +76,7 @@ class T(unittest.TestCase):
         self.step_in_ramp(c, p)
         self.foreign_requests(c, p)
         self.stop_in_grace(c, p)
+        self.remote_in_ramp(c, p)
         p.start_ok = False; c.post("/start")
         self.assertTrue(until(lambda: p.calls[-1] == "pause" and not m.belt_running))
         p.drop(); self.assertIn(b"Connection Failed", c.get("/").data)
@@ -203,6 +204,19 @@ class T(unittest.TestCase):
         c.post("/resume"); self.assertTrue(until(lambda: m.current_speed_kmh > 0))
         p.push(0.0); self.assertTrue(m.belt_running)  # stopped by the remote, in the grace period
         m._auto_pause_grace_until = 0; p.push(0.0); self.assertFalse(m.belt_running)
+
+
+    def remote_in_ramp(self, c, p):
+        c.post("/start"); self.assertTrue(until(lambda: p.calls[-1] == "start" and p.speed == 1.0))
+        p.ramp = True; c.post("/max_speed"); p.push(3.4)
+        p.push(3.2); self.assert_target(c, 3.2)  # slowed by the remote on the way to 6.0
+        p.push(2.0); self.assert_target(c, 2.0)
+        c.post("/max_speed"); p.push(3.0); p.push(3.0); self.assert_target(c, 6.0)
+        m._target_until = time.time() - 8; p.push(3.0); self.assert_target(c, 3.0)  # ramp stopped short
+        c.post("/max_speed"); p.push(5.0); c.post("/slow_speed")
+        p.push(5.1); self.assert_target(c, 4.5)  # the old ramp is not the remote
+        c.post("/pause"); self.assertTrue(until(lambda: not m._pausing))
+        p.ramp = False
 
 
 if __name__ == "__main__": unittest.main()

@@ -53,6 +53,7 @@ connected = connecting = connection_failed = False
 ble_loop: asyncio.AbstractEventLoop | None = None
 controller: WalkingPadController | None = None
 _target_speed_kmh = _target_until = 0.0
+_ramping = False  # the belt moves towards the target
 _pausing = False  # a pause is in progress; the belt may still run down
 _sped_up = False  # the belt gained speed since Start or Resume; a run-down never does
 _belt_command = 0  # a newer pause or start supersedes the older task
@@ -188,10 +189,11 @@ def _step_base():
 
 
 def _change_speed(speed_kmh):
-    global _target_speed_kmh, _target_until
+    global _target_speed_kmh, _target_until, _ramping
     if belt_running and current_speed_kmh > 0:
         _target_speed_kmh = round(speed_kmh, 1)
         _target_until = time.time() + 3
+        _ramping = False  # the old ramp may still run the other way
         asyncio.run_coroutine_threadsafe(_send_speed(_target_speed_kmh), ble_loop)
     return redirect(url_for("root"))
 
@@ -200,12 +202,13 @@ def process_status_packet(dev_dist, dev_steps, new_reported_speed_kmh):
     """Update cumulative stats (meters, steps, km/h) AND handle auto-pause."""
     global session_active, belt_running, resume_speed_kmh, _auto_pause_grace_until
     global current_speed_kmh, current_distance_km, current_steps, current_calories
-    global _last_dev_dist, _last_dev_steps, _target_speed_kmh, _target_until, _sped_up
+    global _last_dev_dist, _last_dev_steps, _target_speed_kmh, _target_until, _sped_up, _ramping
 
     # Belt started by the remote, or still moving after a reconnect: show the Pause button.
     if new_reported_speed_kmh > 0 and not belt_running and not _pausing:
         session_active = belt_running = True
         _target_speed_kmh = round(new_reported_speed_kmh, 1)
+        _ramping = False
 
     # The pad was at the target and changed: the remote did it. A ramp never leaves the target.
     if belt_running and new_reported_speed_kmh > 0 and round(current_speed_kmh, 1) == _target_speed_kmh:
@@ -215,6 +218,13 @@ def process_status_packet(dev_dist, dev_steps, new_reported_speed_kmh):
     old, new = current_speed_kmh, new_reported_speed_kmh
     if belt_running and (old < new <= _target_speed_kmh or _target_speed_kmh <= new < old):
         _target_until = time.time() + 3
+        _ramping = True
+    elif belt_running and new > 0 and _ramping and (
+        # The remote did it: the ramp turned away, or stopped short for 10 s.
+        abs(new - _target_speed_kmh) > abs(old - _target_speed_kmh) or time.time() > _target_until + 7
+    ):
+        _target_speed_kmh = round(new, 1)
+        _ramping = False
 
     if belt_running and new_reported_speed_kmh > current_speed_kmh:
         _sped_up = True
@@ -334,7 +344,7 @@ def reconnect():
 def start_session():
     """Begin a new session: reset counters, start belt, launch stats monitor."""
     global session_active, belt_running, current_distance_km, current_steps, current_calories, resume_speed_kmh
-    global current_session_active_seconds, _pausing, _target_speed_kmh, _sped_up
+    global current_session_active_seconds, _pausing, _target_speed_kmh, _sped_up, _ramping
 
     if not connected or belt_running:
         return redirect(url_for("root"))
@@ -347,7 +357,7 @@ def start_session():
     _pausing = _sped_up = False
     session_active = True
     belt_running = True
-    _target_speed_kmh = MIN_SPEED_KMH
+    _target_speed_kmh, _ramping = MIN_SPEED_KMH, False
     asyncio.run_coroutine_threadsafe(_run_belt(), ble_loop)
     return redirect(url_for("root"))
 
@@ -375,7 +385,7 @@ def pause_session():
 @app.route("/resume_session", methods=["POST"], endpoint="resume_session")
 def resume_session():
     global belt_running, _auto_pause_grace_until, _pausing # session_active ensures we only resume active sessions
-    global _target_speed_kmh, _sped_up
+    global _target_speed_kmh, _sped_up, _ramping
     
     if not connected or not session_active: # Can't resume if no session was active
         logging.warning("Resume called but no active session.")
@@ -390,7 +400,7 @@ def resume_session():
     _pausing = _sped_up = False
     belt_running = True
     _auto_pause_grace_until = time.time() + 7 # Generous 7-second grace period for commands to take effect
-    _target_speed_kmh = round(resume_speed_kmh, 1)
+    _target_speed_kmh, _ramping = round(resume_speed_kmh, 1), False
     asyncio.run_coroutine_threadsafe(_run_belt(resume_speed_kmh), ble_loop)
     # The redirect will now happen after belt_running is True in the main thread.
     return redirect(url_for("root"))
