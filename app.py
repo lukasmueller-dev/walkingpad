@@ -204,13 +204,13 @@ def process_status_packet(dev_dist, dev_steps, new_reported_speed_kmh):
     global current_speed_kmh, current_distance_km, current_steps, current_calories
     global _last_dev_dist, _last_dev_steps, _target_speed_kmh, _target_until, _sped_up, _ramping
 
-    # Belt started by the remote, or still moving after a reconnect: show the Pause button.
+    # Show the Pause button if the remote started the belt, or it still moves after a reconnect.
     if new_reported_speed_kmh > 0 and not belt_running and not _pausing:
         session_active = belt_running = True
         _target_speed_kmh = round(new_reported_speed_kmh, 1)
         _ramping = False
 
-    # The pad was at the target and changed: the remote did it. A ramp never leaves the target.
+    # A change away from the target comes from the remote.
     if belt_running and new_reported_speed_kmh > 0 and round(current_speed_kmh, 1) == _target_speed_kmh:
         _target_speed_kmh = round(new_reported_speed_kmh, 1)
 
@@ -220,7 +220,7 @@ def process_status_packet(dev_dist, dev_steps, new_reported_speed_kmh):
         _target_until = time.time() + 3
         _ramping = True
     elif belt_running and new > 0 and _ramping and (
-        # The remote did it: the ramp turned away, or stopped short for 10 s.
+        # A ramp that turns away or stops short for 10 s comes from the remote.
         abs(new - _target_speed_kmh) > abs(old - _target_speed_kmh) or time.time() > _target_until + 7
     ):
         _target_speed_kmh = round(new, 1)
@@ -413,7 +413,7 @@ def end_session():
     if belt_running or _pausing or current_speed_kmh > 0:
         return redirect(url_for("root"))
 
-    # Keep _last_dev_*: the pad keeps its counters, so they must not be added again.
+    # Keep _last_dev_*. The pad keeps its counters, so they must not be added again.
     current_distance_km = current_steps = current_calories = 0.0
     current_session_active_seconds = 0
     speed_history.clear()
