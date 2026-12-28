@@ -18,8 +18,8 @@ This application was built for my own needs, but can be easily adapted for your 
     * Automatically detects if you've stepped off the WalkingPad or if it's stopped by the remote, and transitions the app to a paused state.
     * Resumes from these auto-pauses at a stable speed from before the interruption.
 * **Dynamic Stat Tracking:** Displays and updates live session data:
-    * Current Speed (mph)
-    * Cumulative Distance (miles)
+    * Current Speed (km/h)
+    * Cumulative Distance (km)
     * Cumulative Steps
     * Estimated Calories Burned
     * Cumulative Active Time (H:M:S format)
@@ -53,7 +53,8 @@ Shown when a session is paused, either manually or automatically. Displays cumul
 
 ## Supported Models
 
-This application is known to work with the **WalkingPad C1** model.
+This fork uses `walkingpad-controller` and is adapted to the FTMS model **KS-HD-A1P**.
+The original application is known to work with the **WalkingPad C1** model.
 It *should* also work with other WalkingPad models supported by the underlying `ph4-walkingpad` Python library, such as A1 and R1 PRO. Compatibility may vary depending on the specific model and firmware.
 
 ## Credit & Core Dependency
@@ -107,7 +108,7 @@ This application relies heavily on the excellent **`ph4-walkingpad`** Python lib
     ```
     flask
     bleak
-    ph4-walkingpad
+    walkingpad-controller[wilink]
     waitress
     ```
 
@@ -148,11 +149,13 @@ A `start_app.bat` script is provided to automate VENV activation and running `ru
         * **Pause:** Pauses the session and stops the belt.
         * **Increase:** Raises speed by a small step.
         * **Max:** Sets speed to the maximum configured (~3.7 MPH).
+        * The "Target" card shows the last requested speed. It follows a speed change from the remote.
     * If you step off the pad or stop it via the remote, the app will detect this and automatically switch to the "Paused Session" screen.
 
 4.  **Paused Session:**
     * The "Paused Session" screen shows your current cumulative stats.
     * A "Resume" button is available to continue your session at the speed you were at before pausing.
+    * An "End session" button resets the stats and shows the Start page.
 
 5.  **Ending the Application:**
     * Click the "Close" button in the header of the web interface. This will shut down the Python server application.

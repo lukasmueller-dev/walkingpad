@@ -13,13 +13,13 @@
         <div class="col-lg col-md-4 col-6">
             <div class="stat-card">
                 <p class="stat-label">Speed</p>
-                <p class="stat-value" id="speed">0.0 mph</p>
+                <p class="stat-value" id="speed">0.0 km/h</p>
             </div>
         </div>
         <div class="col-lg col-md-4 col-6">
             <div class="stat-card">
                 <p class="stat-label">Distance</p>
-                <p class="stat-value" id="distance">{{ "%.2f"|format(distance) }} mi</p>
+                <p class="stat-value" id="distance">{{ "%.2f"|format(distance) }} km</p>
             </div>
         </div>
         <div class="col-lg col-md-4 col-6">
@@ -36,7 +36,10 @@
         </div>
     </div>
 
-    <a href="{{ url_for('resume_session') }}" class="btn btn-custom-primary">Resume</a>
+    <div class="d-flex flex-wrap justify-content-center gap-2">
+        <form method="post" action="{{ url_for('resume_session') }}"><button class="btn btn-custom-primary">Resume</button></form>
+        <form method="post" action="{{ url_for('end_session') }}"><button class="btn btn-custom-primary">End session</button></form>
+    </div>
 </div>
 
 <script>
@@ -44,7 +47,7 @@
     fetch("{{ url_for('get_stats') }}")
       .then(response => response.json())
       .then(data => {
-        if (data.is_connected === false) {
+        if (data.is_connected === false || data.is_running) {
           window.location.reload();
         }
       });
