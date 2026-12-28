@@ -384,7 +384,7 @@ def pause_session():
 @app.route("/resume", methods=["POST"], endpoint="resume")
 @app.route("/resume_session", methods=["POST"], endpoint="resume_session")
 def resume_session():
-    global belt_running, _auto_pause_grace_until, _pausing # session_active ensures we only resume active sessions
+    global belt_running, _auto_pause_grace_until, _pausing
     global _target_speed_kmh, _sped_up, _ramping
     
     if not connected or not session_active: # Can't resume if no session was active
