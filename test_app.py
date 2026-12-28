@@ -73,6 +73,7 @@ class T(unittest.TestCase):
         self.cancelled_start(c, p)
         self.close_during_pause(c, p)
         self.remote_start_pages(c, p)
+        self.step_in_ramp(c, p)
         p.start_ok = False; c.post("/start")
         self.assertTrue(until(lambda: p.calls[-1] == "pause" and not m.belt_running))
         p.drop(); self.assertIn(b"Connection Failed", c.get("/").data)
@@ -167,6 +168,19 @@ class T(unittest.TestCase):
     def remote_start_pages(self, c, p):
         self.assertIn(b"data.is_running", c.get("/").data)  # paused page
         c.post("/end_session"); self.assertIn(b"data.is_running", c.get("/").data)  # start page
+
+
+    def step_in_ramp(self, c, p):
+        c.post("/start"); self.assertTrue(until(lambda: p.calls[-1] == "start" and p.speed == 1.0))
+        p.ramp = True; c.post("/max_speed")
+        m._target_until = 0; p.push(3.0)  # more than 3 s later, still on the way
+        c.post("/decrease_speed"); self.assertTrue(until(lambda: p.calls[-1] == 5.9))
+        c.post("/pause"); self.assertTrue(until(lambda: not m._pausing))
+        m.resume_speed_kmh, m._target_until = 4.0, 0
+        c.post("/resume"); self.assertTrue(until(lambda: p.calls[-1] == 4.0))
+        c.post("/increase_speed"); self.assertTrue(until(lambda: p.calls[-1] == 4.1))
+        c.post("/pause"); self.assertTrue(until(lambda: not m._pausing))
+        p.ramp = False
 
 
 if __name__ == "__main__": unittest.main()

@@ -180,7 +180,7 @@ def process_status_packet(dev_dist, dev_steps, new_reported_speed_kmh):
     """Update cumulative stats (meters, steps, km/h) AND handle auto-pause."""
     global session_active, belt_running, resume_speed_kmh, _auto_pause_grace_until
     global current_speed_kmh, current_distance_km, current_steps, current_calories
-    global _last_dev_dist, _last_dev_steps, _target_speed_kmh
+    global _last_dev_dist, _last_dev_steps, _target_speed_kmh, _target_until
 
     # Belt started by the remote, or still moving after a reconnect: show the Pause button.
     if new_reported_speed_kmh > 0 and not belt_running and not _pausing:
@@ -190,6 +190,11 @@ def process_status_packet(dev_dist, dev_steps, new_reported_speed_kmh):
     # The pad was at the target and changed: the remote did it. A ramp never leaves the target.
     if belt_running and new_reported_speed_kmh > 0 and round(current_speed_kmh, 1) == _target_speed_kmh:
         _target_speed_kmh = round(new_reported_speed_kmh, 1)
+
+    # A ramp towards the target keeps _step_base() on the target.
+    old, new = current_speed_kmh, new_reported_speed_kmh
+    if belt_running and (old < new <= _target_speed_kmh or _target_speed_kmh <= new < old):
+        _target_until = time.time() + 3
 
     # Continuously populate the speed history with stable, non-zero speeds.
     if belt_running and new_reported_speed_kmh > MIN_SPEED_KMH:
