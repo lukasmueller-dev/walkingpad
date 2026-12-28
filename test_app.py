@@ -57,7 +57,7 @@ class T(unittest.TestCase):
         c.post("/start"); self.assertTrue(until(lambda: p.speed == 1.0))
         page = c.get("/").data; self.assertIn(b"Active Session", page); self.assertIn(b"km/h", page)
         c.post("/increase_speed"); self.assertTrue(until(lambda: p.speed == 1.1))
-        m.current_speed_kmh = 1.0  # telemetry lags: a fast second press must still count
+        m.current_speed_kmh = 1.0  # a second press counts while telemetry lags
         c.post("/increase_speed"); self.assertTrue(until(lambda: p.speed == 1.2))
         p.reject = 1; c.post("/pause")
         self.assertTrue(until(lambda: p.speed == 0)); self.assertEqual(p.calls[-2:], ["pause", "pause"])
