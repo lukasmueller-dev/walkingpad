@@ -75,6 +75,7 @@ class T(unittest.TestCase):
         self.remote_start_pages(c, p)
         self.step_in_ramp(c, p)
         self.foreign_requests(c, p)
+        self.stop_in_grace(c, p)
         p.start_ok = False; c.post("/start")
         self.assertTrue(until(lambda: p.calls[-1] == "pause" and not m.belt_running))
         p.drop(); self.assertIn(b"Connection Failed", c.get("/").data)
@@ -194,6 +195,14 @@ class T(unittest.TestCase):
         self.assertEqual(p.calls, calls)
         for host in ("127.0.0.1:5000", "[::1]:5000", "192.168.1.5", "pad:7370", "pad.local", "pad.tail1.ts.net"):
             self.assertEqual(post(host, Origin=f"http://{host}"), 302, host)
+
+
+    def stop_in_grace(self, c, p):
+        c.post("/start"); self.assertTrue(until(lambda: p.calls[-1] == "start" and p.speed == 1.0))
+        c.post("/pause"); self.assertTrue(until(lambda: not m._pausing))
+        c.post("/resume"); self.assertTrue(until(lambda: m.current_speed_kmh > 0))
+        p.push(0.0); self.assertTrue(m.belt_running)  # stopped by the remote, in the grace period
+        m._auto_pause_grace_until = 0; p.push(0.0); self.assertFalse(m.belt_running)
 
 
 if __name__ == "__main__": unittest.main()

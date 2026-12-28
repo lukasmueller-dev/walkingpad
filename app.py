@@ -54,6 +54,7 @@ ble_loop: asyncio.AbstractEventLoop | None = None
 controller: WalkingPadController | None = None
 _target_speed_kmh = _target_until = 0.0
 _pausing = False  # a pause is in progress; the belt may still run down
+_sped_up = False  # the belt gained speed since Start or Resume; a run-down never does
 _belt_command = 0  # a newer pause or start supersedes the older task
 _auto_pause_grace_until = 0
 speed_history = deque(maxlen=15)
@@ -199,7 +200,7 @@ def process_status_packet(dev_dist, dev_steps, new_reported_speed_kmh):
     """Update cumulative stats (meters, steps, km/h) AND handle auto-pause."""
     global session_active, belt_running, resume_speed_kmh, _auto_pause_grace_until
     global current_speed_kmh, current_distance_km, current_steps, current_calories
-    global _last_dev_dist, _last_dev_steps, _target_speed_kmh, _target_until
+    global _last_dev_dist, _last_dev_steps, _target_speed_kmh, _target_until, _sped_up
 
     # Belt started by the remote, or still moving after a reconnect: show the Pause button.
     if new_reported_speed_kmh > 0 and not belt_running and not _pausing:
@@ -215,13 +216,16 @@ def process_status_packet(dev_dist, dev_steps, new_reported_speed_kmh):
     if belt_running and (old < new <= _target_speed_kmh or _target_speed_kmh <= new < old):
         _target_until = time.time() + 3
 
+    if belt_running and new_reported_speed_kmh > current_speed_kmh:
+        _sped_up = True
+
     # Continuously populate the speed history with stable, non-zero speeds.
     if belt_running and new_reported_speed_kmh > MIN_SPEED_KMH:
         speed_history.append(new_reported_speed_kmh)
 
     # AUTO-PAUSE LOGIC
     if time.time() > _auto_pause_grace_until:
-        if belt_running and new_reported_speed_kmh == 0 and current_speed_kmh > 0:
+        if belt_running and new_reported_speed_kmh == 0 and (current_speed_kmh > 0 or _sped_up):
             logging.info("Belt has stopped unexpectedly. Auto-pausing session.")
             
             # Use the OLDEST speed from history to ignore the deceleration phase.
@@ -330,7 +334,7 @@ def reconnect():
 def start_session():
     """Begin a new session: reset counters, start belt, launch stats monitor."""
     global session_active, belt_running, current_distance_km, current_steps, current_calories, resume_speed_kmh
-    global current_session_active_seconds, _pausing, _target_speed_kmh
+    global current_session_active_seconds, _pausing, _target_speed_kmh, _sped_up
 
     if not connected or belt_running:
         return redirect(url_for("root"))
@@ -340,7 +344,7 @@ def start_session():
     resume_speed_kmh = 2.0
     speed_history.clear() 
 
-    _pausing = False
+    _pausing = _sped_up = False
     session_active = True
     belt_running = True
     _target_speed_kmh = MIN_SPEED_KMH
@@ -371,7 +375,7 @@ def pause_session():
 @app.route("/resume_session", methods=["POST"], endpoint="resume_session")
 def resume_session():
     global belt_running, _auto_pause_grace_until, _pausing # session_active ensures we only resume active sessions
-    global _target_speed_kmh
+    global _target_speed_kmh, _sped_up
     
     if not connected or not session_active: # Can't resume if no session was active
         logging.warning("Resume called but no active session.")
@@ -383,7 +387,7 @@ def resume_session():
 
     # --- CRITICAL FIX: Optimistically set state for UI and grace period ---
     logging.info("Resume button clicked. Setting app state to active.")
-    _pausing = False
+    _pausing = _sped_up = False
     belt_running = True
     _auto_pause_grace_until = time.time() + 7 # Generous 7-second grace period for commands to take effect
     _target_speed_kmh = round(resume_speed_kmh, 1)
