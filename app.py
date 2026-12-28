@@ -139,17 +139,23 @@ async def _pause_until_accepted(command):
         _pausing = False
 
 
-async def _run_belt(speed_kmh=None):
+def _run_belt(speed_kmh=None):
     """Start or resume the belt, then optionally set the speed."""
+    global _belt_command
+    _belt_command += 1
+    return _start_belt(_belt_command, speed_kmh)
+
+
+async def _start_belt(command, speed_kmh):
     global belt_running, _pausing
     started = False
     try:
         started = await controller.start()
-        if started and speed_kmh and belt_running:
+        if started and speed_kmh and belt_running and command == _belt_command:
             await _send_speed(speed_kmh)
     except Exception as exc:
         logging.error(f"Start error: {exc}")
-    if not started and belt_running:
+    if not started and belt_running and command == _belt_command:
         logging.error("Belt did not start; sending a pause.")
         belt_running = False
         _pausing = True

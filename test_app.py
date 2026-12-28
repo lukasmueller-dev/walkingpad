@@ -7,13 +7,16 @@ from unittest import mock
 class FakePad:
     def __init__(self, ble_device):
         self.connected = False; self.speed = 0.0; self.calls = []; self.reject = 0; self.start_ok = True
-        self._ftms = self; self.coast = False; self.distance = self.steps = 0; self.ramp = False  # ramp: a new target reports nothing
+        self._ftms = self; self.coast = self.slow = False; self.starts = []; self.distance = self.steps = 0; self.ramp = False  # ramp: a new target reports nothing
     def register_status_callback(self, cb): self.cb = cb
     def register_disconnect_callback(self, cb): self.drop = cb
     def push(self, v): self.speed = v; self.cb(NS(distance=self.distance, steps=self.steps, speed=v))
     async def connect(self): self.connected = True
     async def start(self):
         self.calls.append("start")
+        if self.slow:  # no acknowledgement until the test sets the result
+            self.starts.append(asyncio.get_running_loop().create_future())
+            return await self.starts[-1]
         if self.start_ok: self.push(1.0)
         return self.start_ok
     async def set_speed(self, v): self.calls.append("start")  # the library may start the belt
@@ -67,6 +70,7 @@ class T(unittest.TestCase):
         self.end_session(c, p)
         self.speed_in_rundown(c, p)
         self.second_pause(c, p)
+        self.cancelled_start(c, p)
         p.start_ok = False; c.post("/start")
         self.assertTrue(until(lambda: p.calls[-1] == "pause" and not m.belt_running))
         p.drop(); self.assertIn(b"Connection Failed", c.get("/").data)
@@ -136,6 +140,17 @@ class T(unittest.TestCase):
         p.speed = m.current_speed_kmh = 0.0  # the first task now sees standstill
         self.assertTrue(until(lambda: p.calls.count("pause") == pauses + 3))
         self.assertTrue(until(lambda: not m._pausing))
+
+
+    def cancelled_start(self, c, p):
+        p.slow = True; c.post("/start"); self.assertTrue(until(lambda: len(p.starts) == 1))
+        c.post("/pause"); self.assertTrue(until(lambda: not m._pausing))
+        c.post("/resume"); self.assertTrue(until(lambda: len(p.starts) == 2))
+        pauses = p.calls.count("pause")
+        m.ble_loop.call_soon_threadsafe(p.starts[0].set_result, False); time.sleep(0.3)
+        self.assertEqual(p.calls.count("pause"), pauses); self.assertTrue(m.belt_running)
+        m.ble_loop.call_soon_threadsafe(p.starts[1].set_result, True); p.slow = False
+        c.post("/pause"); self.assertTrue(until(lambda: not m._pausing))
 
 
 if __name__ == "__main__": unittest.main()
