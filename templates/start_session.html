@@ -43,7 +43,7 @@
       fetch("{{ url_for('get_stats') }}")
           .then(response => response.json())
           .then(data => {
-              if (data.is_connected === false) {
+              if (data.is_connected === false || data.is_running) {
                   window.location.reload();
               }
           });

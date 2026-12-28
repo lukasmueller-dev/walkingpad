@@ -72,6 +72,7 @@ class T(unittest.TestCase):
         self.second_pause(c, p)
         self.cancelled_start(c, p)
         self.close_during_pause(c, p)
+        self.remote_start_pages(c, p)
         p.start_ok = False; c.post("/start")
         self.assertTrue(until(lambda: p.calls[-1] == "pause" and not m.belt_running))
         p.drop(); self.assertIn(b"Connection Failed", c.get("/").data)
@@ -161,6 +162,11 @@ class T(unittest.TestCase):
             c.post("/shutdown")
         stop.assert_called_once(); self.assertEqual(p.speed, 0.0)
         self.assertTrue(until(lambda: not m._pausing))
+
+
+    def remote_start_pages(self, c, p):
+        self.assertIn(b"data.is_running", c.get("/").data)  # paused page
+        c.post("/end_session"); self.assertIn(b"data.is_running", c.get("/").data)  # start page
 
 
 if __name__ == "__main__": unittest.main()
