@@ -71,6 +71,7 @@ class T(unittest.TestCase):
         self.speed_in_rundown(c, p)
         self.second_pause(c, p)
         self.cancelled_start(c, p)
+        self.close_during_pause(c, p)
         p.start_ok = False; c.post("/start")
         self.assertTrue(until(lambda: p.calls[-1] == "pause" and not m.belt_running))
         p.drop(); self.assertIn(b"Connection Failed", c.get("/").data)
@@ -151,6 +152,15 @@ class T(unittest.TestCase):
         self.assertEqual(p.calls.count("pause"), pauses); self.assertTrue(m.belt_running)
         m.ble_loop.call_soon_threadsafe(p.starts[1].set_result, True); p.slow = False
         c.post("/pause"); self.assertTrue(until(lambda: not m._pausing))
+
+
+    def close_during_pause(self, c, p):
+        c.post("/start"); self.assertTrue(until(lambda: p.calls[-1] == "start" and p.speed == 1.0))
+        p.reject = 1; c.post("/pause"); self.assertTrue(until(lambda: p.reject == 0))
+        with mock.patch("os._exit") as stop:  # the view then returns nothing: a 500 here
+            c.post("/shutdown")
+        stop.assert_called_once(); self.assertEqual(p.speed, 0.0)
+        self.assertTrue(until(lambda: not m._pausing))
 
 
 if __name__ == "__main__": unittest.main()

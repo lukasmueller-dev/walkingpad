@@ -435,7 +435,7 @@ def stats_json():
 def shutdown():
     """Forcefully shut down the Flask application process."""
     global belt_running, _pausing
-    if belt_running:
+    if belt_running or _pausing:
         _pausing = True
         belt_running = False
         try:
