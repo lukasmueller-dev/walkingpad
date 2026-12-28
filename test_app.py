@@ -74,6 +74,7 @@ class T(unittest.TestCase):
         self.close_during_pause(c, p)
         self.remote_start_pages(c, p)
         self.step_in_ramp(c, p)
+        self.foreign_requests(c, p)
         p.start_ok = False; c.post("/start")
         self.assertTrue(until(lambda: p.calls[-1] == "pause" and not m.belt_running))
         p.drop(); self.assertIn(b"Connection Failed", c.get("/").data)
@@ -181,6 +182,18 @@ class T(unittest.TestCase):
         c.post("/increase_speed"); self.assertTrue(until(lambda: p.calls[-1] == 4.1))
         c.post("/pause"); self.assertTrue(until(lambda: not m._pausing))
         p.ramp = False
+
+
+    def foreign_requests(self, c, p):
+        calls = list(p.calls)
+        def post(host, **headers):
+            return c.post("/max_speed", base_url=f"http://{host}", headers=headers).status_code
+        self.assertEqual(post("evil.example:5000"), 403)  # DNS rebinding
+        self.assertEqual(post("evil.example:5000", Origin="http://evil.example:5000"), 403)
+        self.assertEqual(post("127.0.0.1:5000", Origin="http://evil.example"), 403)
+        self.assertEqual(p.calls, calls)
+        for host in ("127.0.0.1:5000", "[::1]:5000", "192.168.1.5", "pad:7370", "pad.local", "pad.tail1.ts.net"):
+            self.assertEqual(post(host, Origin=f"http://{host}"), 302, host)
 
 
 if __name__ == "__main__": unittest.main()

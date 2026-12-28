@@ -1,4 +1,5 @@
 import asyncio
+import ipaddress
 import logging
 import os
 import threading
@@ -6,6 +7,7 @@ import webbrowser
 from threading import Timer
 import time
 from collections import deque
+from urllib.parse import urlsplit
 
 from bleak import BleakScanner
 from flask import Flask, abort, render_template, redirect, url_for, jsonify, make_response, request
@@ -67,10 +69,27 @@ current_session_active_seconds = 0
 _last_dev_dist = _last_dev_steps = 0
 
 
+def _local_host(host):
+    """An address or a private name; a DNS rebinding page needs a public domain."""
+    name = (urlsplit("//" + host).hostname or "").rstrip(".")
+    # shortcut: a custom domain gets a 403, add a setting when one is in use.
+    if "." not in name and ":" not in name or name.endswith((".local", ".ts.net")):
+        return True
+    try:
+        return bool(ipaddress.ip_address(name))
+    except ValueError:
+        return False
+
+
 @app.before_request
 def reject_cross_site_commands():
     """Other websites must not be able to move the belt."""
-    if request.method == "POST" and request.headers.get("Sec-Fetch-Site", "same-origin") != "same-origin":
+    if request.method != "POST":
+        return
+    site, origin = request.headers.get("Sec-Fetch-Site"), request.headers.get("Origin")
+    if site is None and origin:  # plain http, or an old browser
+        site = "same-origin" if urlsplit(origin).netloc == request.host else "cross-site"
+    if site not in (None, "same-origin") or not _local_host(request.host):
         abort(403)
 
 
