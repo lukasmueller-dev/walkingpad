@@ -162,7 +162,7 @@ class T(unittest.TestCase):
     def close_during_pause(self, c, p):
         c.post("/start"); self.assertTrue(until(lambda: p.calls[-1] == "start" and p.speed == 1.0))
         p.reject = 1; c.post("/pause"); self.assertTrue(until(lambda: p.reject == 0))
-        with mock.patch("os._exit") as stop:  # the view then returns nothing: a 500 here
+        with mock.patch("os._exit") as stop:  # The mocked os._exit returns, so Flask answers 500.
             c.post("/shutdown")
         stop.assert_called_once(); self.assertEqual(p.speed, 0.0)
         self.assertTrue(until(lambda: not m._pausing))
