@@ -149,11 +149,13 @@ A `start_app.bat` script is provided to automate VENV activation and running `ru
         * **Pause:** Pauses the session and stops the belt.
         * **Increase:** Raises speed by a small step.
         * **Max:** Sets speed to the maximum configured (~3.7 MPH).
+        * The "Target" card shows the last requested speed. It follows a speed change from the remote.
     * If you step off the pad or stop it via the remote, the app will detect this and automatically switch to the "Paused Session" screen.
 
 4.  **Paused Session:**
     * The "Paused Session" screen shows your current cumulative stats.
     * A "Resume" button is available to continue your session at the speed you were at before pausing.
+    * An "End session" button resets the stats and shows the Start page.
 
 5.  **Ending the Application:**
     * Click the "Close" button in the header of the web interface. This will shut down the Python server application.
