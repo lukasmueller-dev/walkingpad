@@ -131,7 +131,7 @@ def _send_speed(speed_kmh):
 
 
 def _halt():
-    """PAUSE until accepted: KS-HD-A1P rejects STOP while the belt moves."""
+    """Send PAUSE until the pad accepts it. KS-HD-A1P rejects STOP while the belt moves."""
     global _belt_command
     _belt_command += 1  # at the request, not when the task first runs
     return _pause_until_accepted(_belt_command)
