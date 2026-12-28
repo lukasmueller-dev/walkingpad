@@ -72,7 +72,7 @@ _last_dev_dist = _last_dev_steps = 0
 
 
 def _local_host(host):
-    """An address or a private name; a DNS rebinding page needs a public domain."""
+    """True for an IP address or a private host name."""
     name = (urlsplit("//" + host).hostname or "").rstrip(".")
     # shortcut: a custom domain gets a 403, add a setting when one is in use.
     if "." not in name and ":" not in name or name.endswith((".local", ".ts.net")):
