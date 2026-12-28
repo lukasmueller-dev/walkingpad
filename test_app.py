@@ -7,7 +7,7 @@ from unittest import mock
 class FakePad:
     def __init__(self, ble_device):
         self.connected = False; self.speed = 0.0; self.calls = []; self.reject = 0; self.start_ok = True
-        self._ftms = self; self.distance = self.steps = 0; self.ramp = False  # ramp: a new target reports nothing
+        self._ftms = self; self.coast = False; self.distance = self.steps = 0; self.ramp = False  # ramp: a new target reports nothing
     def register_status_callback(self, cb): self.cb = cb
     def register_disconnect_callback(self, cb): self.drop = cb
     def push(self, v): self.speed = v; self.cb(NS(distance=self.distance, steps=self.steps, speed=v))
@@ -24,7 +24,8 @@ class FakePad:
     async def pause(self):
         self.calls.append("pause")
         if self.reject: self.reject -= 1; return False
-        self.push(0.0); return True
+        if not self.coast: self.push(0.0)
+        return True
 
 
 async def find(*a, **k): return NS(name="KS-HD-A1P")
@@ -65,6 +66,7 @@ class T(unittest.TestCase):
         self.target_speed(c, p)
         self.end_session(c, p)
         self.speed_in_rundown(c, p)
+        self.second_pause(c, p)
         p.start_ok = False; c.post("/start")
         self.assertTrue(until(lambda: p.calls[-1] == "pause" and not m.belt_running))
         p.drop(); self.assertIn(b"Connection Failed", c.get("/").data)
@@ -122,6 +124,18 @@ class T(unittest.TestCase):
         c.post("/increase_speed"); self.assertTrue(until(lambda: p.calls[-1] == 2.1))
         self.assertEqual(p.calls.count("start"), starts)
         c.post("/pause"); self.assertTrue(until(lambda: not m._pausing))
+
+
+    def second_pause(self, c, p):
+        c.post("/start"); self.assertTrue(until(lambda: p.calls[-1] == "start" and p.speed == 1.0))
+        pauses = p.calls.count("pause")
+        p.coast = True; c.post("/pause"); self.assertTrue(until(lambda: p.calls[-1] == "pause"))
+        c.post("/resume"); self.assertTrue(until(lambda: p.calls[-1] != "pause"))
+        p.coast, p.reject = False, 1; c.post("/pause")
+        self.assertTrue(until(lambda: p.calls.count("pause") == pauses + 2))
+        p.speed = m.current_speed_kmh = 0.0  # the first task now sees standstill
+        self.assertTrue(until(lambda: p.calls.count("pause") == pauses + 3))
+        self.assertTrue(until(lambda: not m._pausing))
 
 
 if __name__ == "__main__": unittest.main()

@@ -52,6 +52,7 @@ ble_loop: asyncio.AbstractEventLoop | None = None
 controller: WalkingPadController | None = None
 _target_speed_kmh = _target_until = 0.0
 _pausing = False  # a pause is in progress; the belt may still run down
+_belt_command = 0  # a newer pause or start supersedes the older task
 _auto_pause_grace_until = 0
 speed_history = deque(maxlen=15)
 
@@ -108,11 +109,17 @@ def _send_speed(speed_kmh):
     return (ftms.set_target_speed if ftms else controller.set_speed)(speed_kmh)
 
 
-async def _halt():
+def _halt():
     """PAUSE until accepted: KS-HD-A1P rejects STOP while the belt moves."""
+    global _belt_command
+    _belt_command += 1  # at the request, not when the task first runs
+    return _pause_until_accepted(_belt_command)
+
+
+async def _pause_until_accepted(command):
     global _pausing
     for _ in range(10):
-        if not (_pausing and connected):
+        if not (_pausing and connected and command == _belt_command):
             return
         accepted = False
         try:
@@ -122,13 +129,14 @@ async def _halt():
         await asyncio.sleep(1)
         if accepted:
             for _ in range(8):
-                if current_speed_kmh == 0:
+                if current_speed_kmh == 0 or command != _belt_command:
                     break
                 await asyncio.sleep(1)
             break
     else:
         logging.error("Pause was not accepted. Use the remote.")
-    _pausing = False
+    if command == _belt_command:
+        _pausing = False
 
 
 async def _run_belt(speed_kmh=None):
