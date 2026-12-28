@@ -36,7 +36,10 @@
         </div>
     </div>
 
-    <form method="post" action="{{ url_for('resume_session') }}"><button class="btn btn-custom-primary">Resume</button></form>
+    <div class="d-flex flex-wrap justify-content-center gap-2">
+        <form method="post" action="{{ url_for('resume_session') }}"><button class="btn btn-custom-primary">Resume</button></form>
+        <form method="post" action="{{ url_for('end_session') }}"><button class="btn btn-custom-primary">End session</button></form>
+    </div>
 </div>
 
 <script>

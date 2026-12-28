@@ -4,30 +4,36 @@
     <h1 class="content-title mb-4">Active Session</h1>
 
     <div class="row g-4 mb-5">
-      <div class="col-lg col-md-4 col-6">
+      <div class="col-md-4 col-6">
           <div class="stat-card">
               <p class="stat-label">Time</p>
               <p class="stat-value" id="time_active">{{ time_active }}</p>
           </div>
       </div>
-      <div class="col-lg col-md-4 col-6"> <div class="stat-card">
+      <div class="col-md-4 col-6"> <div class="stat-card">
               <p class="stat-label">Speed</p>
               <p class="stat-value" id="speed">{{ "%.1f"|format(speed) }} km/h</p>
           </div>
       </div>
-      <div class="col-lg col-md-4 col-6">
+      <div class="col-md-4 col-6">
+          <div class="stat-card">
+              <p class="stat-label">Target</p>
+              <p class="stat-value" id="target_speed">{{ "%.1f"|format(target_speed) }} km/h</p>
+          </div>
+      </div>
+      <div class="col-md-4 col-6">
           <div class="stat-card">
               <p class="stat-label">Distance</p>
               <p class="stat-value" id="distance">{{ "%.2f"|format(distance) }} km</p>
           </div>
       </div>
-      <div class="col-lg col-md-4 col-6">
+      <div class="col-md-4 col-6">
           <div class="stat-card">
               <p class="stat-label">Steps</p>
               <p class="stat-value" id="steps">{{ steps|int }}</p>
           </div>
       </div>
-      <div class="col-lg col-md-4 col-6">
+      <div class="col-md-4 col-6">
           <div class="stat-card">
               <p class="stat-label">Calories</p>
               <p class="stat-value" id="calories">{{ "%.0f"|format(calories) }}</p>
@@ -71,6 +77,7 @@
           // Update the stats on the current page
           document.getElementById("time_active").innerText = data.time_active;
           document.getElementById("speed").innerText = data.speed.toFixed(1) + ' km/h';
+          document.getElementById("target_speed").innerText = data.target_speed.toFixed(1) + ' km/h';
           document.getElementById("distance").innerText = data.distance.toFixed(2) + ' km';
           document.getElementById("steps").innerText = parseInt(data.steps, 10);
           document.getElementById("calories").innerText = data.calories.toFixed(0);

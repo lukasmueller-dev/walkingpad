@@ -159,11 +159,16 @@ def process_status_packet(dev_dist, dev_steps, new_reported_speed_kmh):
     """Update cumulative stats (meters, steps, km/h) AND handle auto-pause."""
     global session_active, belt_running, resume_speed_kmh, _auto_pause_grace_until
     global current_speed_kmh, current_distance_km, current_steps, current_calories
-    global _last_dev_dist, _last_dev_steps
+    global _last_dev_dist, _last_dev_steps, _target_speed_kmh
 
     # Belt started by the remote, or still moving after a reconnect: show the Pause button.
     if new_reported_speed_kmh > 0 and not belt_running and not _pausing:
         session_active = belt_running = True
+        _target_speed_kmh = round(new_reported_speed_kmh, 1)
+
+    # The pad was at the target and changed: the remote did it. A ramp never leaves the target.
+    if belt_running and new_reported_speed_kmh > 0 and round(current_speed_kmh, 1) == _target_speed_kmh:
+        _target_speed_kmh = round(new_reported_speed_kmh, 1)
 
     # Continuously populate the speed history with stable, non-zero speeds.
     if belt_running and new_reported_speed_kmh > MIN_SPEED_KMH:
@@ -260,6 +265,7 @@ def root():
     return render_template(
         template,
         speed=current_speed_kmh,
+        target_speed=_target_speed_kmh,
         distance=current_distance_km,
         steps=current_steps,
         calories=current_calories,
@@ -279,7 +285,7 @@ def reconnect():
 def start_session():
     """Begin a new session: reset counters, start belt, launch stats monitor."""
     global session_active, belt_running, current_distance_km, current_steps, current_calories, resume_speed_kmh
-    global current_session_active_seconds, _pausing
+    global current_session_active_seconds, _pausing, _target_speed_kmh
 
     if not connected or belt_running:
         return redirect(url_for("root"))
@@ -292,6 +298,7 @@ def start_session():
     _pausing = False
     session_active = True
     belt_running = True
+    _target_speed_kmh = MIN_SPEED_KMH
     asyncio.run_coroutine_threadsafe(_run_belt(), ble_loop)
     return redirect(url_for("root"))
 
@@ -319,6 +326,7 @@ def pause_session():
 @app.route("/resume_session", methods=["POST"], endpoint="resume_session")
 def resume_session():
     global belt_running, _auto_pause_grace_until, _pausing # session_active ensures we only resume active sessions
+    global _target_speed_kmh
     
     if not connected or not session_active: # Can't resume if no session was active
         logging.warning("Resume called but no active session.")
@@ -333,8 +341,24 @@ def resume_session():
     _pausing = False
     belt_running = True
     _auto_pause_grace_until = time.time() + 7 # Generous 7-second grace period for commands to take effect
+    _target_speed_kmh = round(resume_speed_kmh, 1)
     asyncio.run_coroutine_threadsafe(_run_belt(resume_speed_kmh), ble_loop)
     # The redirect will now happen after belt_running is True in the main thread.
+    return redirect(url_for("root"))
+
+
+@app.route("/end_session", methods=["POST"])
+def end_session():
+    """Reset the stats of a stopped session; sends nothing to the pad."""
+    global session_active, current_distance_km, current_steps, current_calories, current_session_active_seconds
+    if belt_running or _pausing or current_speed_kmh > 0:
+        return redirect(url_for("root"))
+
+    # Keep _last_dev_*: the pad keeps its counters, so they must not be added again.
+    current_distance_km = current_steps = current_calories = 0.0
+    current_session_active_seconds = 0
+    speed_history.clear()
+    session_active = False
     return redirect(url_for("root"))
 
 
@@ -373,6 +397,7 @@ def stats_json():
         is_connected=connected,      
         is_running=belt_running,     
         speed=round(current_speed_kmh, 1),
+        target_speed=_target_speed_kmh,
         distance=round(current_distance_km, 2),
         steps=current_steps,
         calories=round(current_calories),

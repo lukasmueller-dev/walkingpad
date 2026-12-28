@@ -7,15 +7,19 @@ from unittest import mock
 class FakePad:
     def __init__(self, ble_device):
         self.connected = False; self.speed = 0.0; self.calls = []; self.reject = 0; self.start_ok = True
+        self.distance = self.steps = 0; self.ramp = False  # ramp: set_speed() reports nothing
     def register_status_callback(self, cb): self.cb = cb
     def register_disconnect_callback(self, cb): self.drop = cb
-    def push(self, v): self.speed = v; self.cb(NS(distance=0, steps=0, speed=v))
+    def push(self, v): self.speed = v; self.cb(NS(distance=self.distance, steps=self.steps, speed=v))
     async def connect(self): self.connected = True
     async def start(self):
         self.calls.append("start")
         if self.start_ok: self.push(1.0)
         return self.start_ok
-    async def set_speed(self, v): self.calls.append(v); self.push(v); return True
+    async def set_speed(self, v):
+        self.calls.append(v)
+        if not self.ramp: self.push(v)
+        return True
     async def pause(self):
         self.calls.append("pause")
         if self.reject: self.reject -= 1; return False
@@ -57,9 +61,56 @@ class T(unittest.TestCase):
         m._auto_pause_grace_until = 0; p.push(0.0); self.assertFalse(m.belt_running)
         p.push(2.0); self.assertTrue(m.belt_running)  # started by the remote
         c.post("/pause"); self.assertTrue(until(lambda: not m._pausing))
+        self.target_speed(c, p)
+        self.end_session(c, p)
         p.start_ok = False; c.post("/start")
         self.assertTrue(until(lambda: p.calls[-1] == "pause" and not m.belt_running))
         p.drop(); self.assertIn(b"Connection Failed", c.get("/").data)
+
+    def assert_target(self, c, v):
+        self.assertEqual(c.get("/stats").json["target_speed"], v)
+        self.assertIn(f'id="target_speed">{v} km/h'.encode(), c.get("/").data)
+
+    def target_speed(self, c, p):
+        p.ramp = True
+        c.post("/start"); self.assertTrue(until(lambda: p.calls[-1] == "start" and p.speed == 1.0))
+        self.assert_target(c, 1.0)
+        c.post("/max_speed"); self.assert_target(c, 6.0)  # shown at once
+        for v in (1.0, 2.5, 4.0): p.push(v); self.assert_target(c, 6.0)  # ramp
+        p.push(6.0); p.push(3.0); self.assert_target(c, 3.0)  # remote, after the target was reached
+        p.push(3.5); self.assert_target(c, 3.5)
+        c.post("/pause"); self.assertTrue(until(lambda: not m._pausing))
+        c.post("/resume"); self.assertTrue(until(lambda: p.calls[-1] == 3.5))
+        self.assert_target(c, 3.5)  # the pad still reports its start speed
+        m._auto_pause_grace_until = 0; p.push(0.0); self.assertFalse(m.belt_running)
+        p.push(2.0); self.assert_target(c, 2.0)  # started by the remote
+        p.push(2.4); self.assert_target(c, 2.4)
+        c.post("/pause"); self.assertTrue(until(lambda: not m._pausing))
+        p.ramp = False
+
+    def end_session(self, c, p):
+        c.post("/start"); self.assertTrue(until(lambda: p.calls[-1] == "start" and p.speed == 1.0))
+        p.distance, p.steps = 500, 700; p.push(2.0)
+        m.current_session_active_seconds = 60
+        calls = list(p.calls)
+
+        def refused():
+            c.post("/end_session")
+            self.assertTrue(m.session_active); self.assertEqual(m.current_steps, 700)
+
+        refused()  # belt runs
+        m.belt_running, m._pausing, m.current_speed_kmh = False, True, 0.0; refused()  # run-down
+        m._pausing, m.current_speed_kmh = False, 2.0; refused()  # still reports a speed
+        m.current_speed_kmh = 0.0
+        self.assertIn(b"End session", c.get("/").data)
+        self.assertEqual(c.get("/end_session").status_code, 405)
+        self.assertIn(b"Start New Session", c.post("/end_session", follow_redirects=True).data)
+        stats = c.get("/stats").json
+        self.assertEqual([stats[k] for k in ("distance", "steps", "calories", "time_active")], [0, 0, 0, "0:00:00"])
+        self.assertFalse(m.session_active); self.assertEqual(len(m.speed_history), 0)
+        self.assertEqual(p.calls, calls)  # nothing sent to the pad
+        p.distance, p.steps = 510, 715; p.push(0.0)  # the pad kept its counters
+        self.assertEqual((m.current_steps, round(m.current_distance_km, 2)), (15, 0.01))
 
 
 if __name__ == "__main__": unittest.main()
