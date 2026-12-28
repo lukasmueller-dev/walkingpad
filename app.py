@@ -100,6 +100,14 @@ async def _connect_to_pad() -> bool:
     return controller.connected
 
 
+def _send_speed(speed_kmh):
+    """Set the speed of a moving belt; never starts it."""
+    # FTMS set_speed() starts a belt that is paused or running down.
+    # shortcut: private attribute, use a public set_target_speed() when the library has one.
+    ftms = controller._ftms
+    return (ftms.set_target_speed if ftms else controller.set_speed)(speed_kmh)
+
+
 async def _halt():
     """PAUSE until accepted: KS-HD-A1P rejects STOP while the belt moves."""
     global _pausing
@@ -130,7 +138,7 @@ async def _run_belt(speed_kmh=None):
     try:
         started = await controller.start()
         if started and speed_kmh and belt_running:
-            await controller.set_speed(speed_kmh)
+            await _send_speed(speed_kmh)
     except Exception as exc:
         logging.error(f"Start error: {exc}")
     if not started and belt_running:
@@ -147,11 +155,10 @@ def _step_base():
 
 def _change_speed(speed_kmh):
     global _target_speed_kmh, _target_until
-    # set_speed() would start a stopped belt, so only send it to a moving one.
     if belt_running and current_speed_kmh > 0:
         _target_speed_kmh = round(speed_kmh, 1)
         _target_until = time.time() + 3
-        asyncio.run_coroutine_threadsafe(controller.set_speed(_target_speed_kmh), ble_loop)
+        asyncio.run_coroutine_threadsafe(_send_speed(_target_speed_kmh), ble_loop)
     return redirect(url_for("root"))
 
 
