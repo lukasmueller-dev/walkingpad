@@ -3,7 +3,7 @@
 <div class="text-center">
     <h1 class="content-title mb-4">Active Session</h1>
 
-    <div class="row g-4 mb-5">
+    <div class="stats row g-4 mb-5">
       <div class="col-md-4 col-6">
           <div class="stat-card">
               <p class="stat-label">Time</p>
@@ -41,26 +41,26 @@
       </div>
   </div>
 
-    <div class="d-flex flex-wrap justify-content-center gap-2">
-        <form method="post" action="{{ url_for('slow_speed') }}"><button class="btn btn-custom-primary d-flex align-items-center gap-2">
+    <div class="controls speed-controls">
+        <form method="post" action="{{ url_for('slow_speed') }}" data-speed style="grid-area: slow"><button class="btn btn-custom-primary d-flex align-items-center gap-2">
             <i class="bi bi-person-walking"></i> Slow
         </button></form>
-        <form method="post" action="{{ url_for('decrease_speed') }}"><button class="btn btn-custom-primary d-flex align-items-center gap-2">
+        <form method="post" action="{{ url_for('decrease_speed') }}" data-speed style="grid-area: dec"><button class="btn btn-custom-primary d-flex align-items-center gap-2">
             <i class="bi bi-dash-lg"></i> Decrease
         </button></form>
-        <form method="post" action="{{ url_for('pause_session') }}"><button class="btn btn-custom-primary d-flex align-items-center gap-2">
+        <form method="post" action="{{ url_for('pause_session') }}" style="grid-area: pause"><button class="btn btn-custom-primary d-flex align-items-center gap-2">
             <i class="bi bi-pause-fill"></i> Pause
         </button></form>
-        <form method="post" action="{{ url_for('increase_speed') }}"><button class="btn btn-custom-primary d-flex align-items-center gap-2">
+        <form method="post" action="{{ url_for('increase_speed') }}" data-speed style="grid-area: inc"><button class="btn btn-custom-primary d-flex align-items-center gap-2">
             <i class="bi bi-plus-lg"></i> Increase
         </button></form>
-        <form method="post" action="{{ url_for('max_speed') }}"><button class="btn btn-custom-primary d-flex align-items-center gap-2">
+        <form method="post" action="{{ url_for('max_speed') }}" data-speed style="grid-area: max"><button class="btn btn-custom-primary d-flex align-items-center gap-2">
             <i class="bi bi-speedometer"></i> Max </button></form>
     </div>
 </div>
 
 <script>
-  setInterval(function(){
+  function refreshStats() {
     fetch("{{ url_for('get_stats') }}")
       .then(response => response.json())
       .then(data => {
@@ -83,7 +83,21 @@
           document.getElementById("calories").innerText = data.calories.toFixed(0);
         }
       });
-  }, 1500);
+  }
+  setInterval(refreshStats, 1500);
+
+  // Send speed commands in the background: a page load scrolls to the top.
+  document.querySelectorAll("form[data-speed]").forEach(form => {
+    form.addEventListener("submit", event => {
+      event.preventDefault();
+      fetch(form.action, { method: "POST", redirect: "manual" })
+        .then(response => {
+          if (response.type !== "opaqueredirect") throw new Error(response.status);
+          refreshStats();
+        })
+        .catch(() => window.location.reload());
+    });
+  });
 </script>
 
 {% endblock %}
